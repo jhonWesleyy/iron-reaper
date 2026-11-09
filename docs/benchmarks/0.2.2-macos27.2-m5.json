@@ -1,0 +1,89 @@
+{
+  "metadata": {
+    "date_utc": "2026-11-09T06:44:12+00:00",
+    "iron_reaper": "0.2.2",
+    "python": "3.12.13",
+    "os": "macOS 27.2",
+    "machine": "arm64",
+    "cpu": "Apple M5",
+    "pygame": "2.5.7",
+    "numpy": "2.5.0",
+    "moderngl": "5.12.0",
+    "gl_renderer": "Apple M5",
+    "gl_version": "4.1 Metal - 91.7"
+  },
+  "results": [
+    {
+      "name": "raycast_2d",
+      "samples": 1000,
+      "median_ms": 0.220416,
+      "p95_ms": 0.24582115,
+      "mean_ms": 0.224411526,
+      "min_ms": 0.210667
+    },
+    {
+      "name": "frame_2d (cena + HUD)",
+      "samples": 1000,
+      "median_ms": 1.0394785,
+      "p95_ms": 1.10785595,
+      "mean_ms": 1.047249906,
+      "min_ms": 0.997959
+    },
+    {
+      "name": "hud3d_cpu (montagem)",
+      "samples": 1000,
+      "median_ms": 0.135166,
+      "p95_ms": 0.15096845,
+      "mean_ms": 0.137189894,
+      "min_ms": 0.128916
+    },
+    {
+      "name": "ai_2d idle (4 inimigos x 60 passos)",
+      "samples": 1000,
+      "median_ms": 0.5360834999999999,
+      "p95_ms": 0.57636105,
+      "mean_ms": 0.542444416,
+      "min_ms": 0.522417
+    },
+    {
+      "name": "ai_2d chase (4 inimigos x 60 passos)",
+      "samples": 1000,
+      "median_ms": 0.3776045,
+      "p95_ms": 0.40991700000000003,
+      "mean_ms": 0.382515839,
+      "min_ms": 0.368375
+    },
+    {
+      "name": "ai_3d idle (4 inimigos x 60 passos)",
+      "samples": 1000,
+      "median_ms": 0.5450415,
+      "p95_ms": 0.595666,
+      "mean_ms": 0.554194793,
+      "min_ms": 0.534916
+    },
+    {
+      "name": "ai_3d chase (4 inimigos x 60 passos)",
+      "samples": 1000,
+      "median_ms": 0.5412295,
+      "p95_ms": 0.58658925,
+      "mean_ms": 0.548219249,
+      "min_ms": 0.529292
+    },
+    {
+      "name": "scene_3d gl 1024x640",
+      "samples": 1000,
+      "median_ms": 0.48327050000000005,
+      "p95_ms": 1.7404396,
+      "mean_ms": 0.649651921,
+      "min_ms": 0.395042
+    },
+    {
+      "name": "hud3d_gl (montagem + upload) 1024x640",
+      "samples": 1000,
+      "median_ms": 0.44606250000000003,
+      "p95_ms": 1.0329944,
+      "mean_ms": 0.5398784879999999,
+      "min_ms": 0.401417
+    }
+  ]
+}

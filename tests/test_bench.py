@@ -65,6 +65,19 @@ def test_chase_scenario_really_exercises_chasing(bench: ModuleType) -> None:
         assert EntityState.CHASING in states
 
 
+def test_lost_scenario_really_exercises_searching(bench: ModuleType) -> None:
+    # O cenário "lost" mede a memória/pathfinding: o inimigo que viu o jogador
+    # precisa estar procurando, não parado em IDLE.
+    for scenario_class in (bench._Ai2DScenario, bench._Ai3DScenario):
+        scenario = scenario_class(
+            Level(LEVEL_1), bench._CHASE_PLAYER_POSITION, bench._LOST_PLAYER_POSITION
+        )
+        scenario.setup()
+        scenario.simulate()
+        states = [enemy.state for enemy in scenario.enemies]
+        assert EntityState.SEARCHING in states
+
+
 def test_cpu_benchmark_runs_headless_and_round_trips_json(
     bench: ModuleType, tmp_path: Path
 ) -> None:

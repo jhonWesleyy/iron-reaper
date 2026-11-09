@@ -1,6 +1,6 @@
 [project]
 name = "iron-reaper"
-version = "0.2.3"
+version = "0.3.0"
 description = "Um FPS estilo Doom/Wolfenstein 3D escrito em Python moderno com raycasting, 100% tipado estaticamente."
 readme = "README.md"
 requires-python = ">=3.12"

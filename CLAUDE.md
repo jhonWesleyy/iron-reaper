@@ -36,7 +36,7 @@ uv run python scripts/bench.py --compare antes.json  # compara com um resultado 
 | Pasta/arquivo | Papel |
 |---------------|-------|
 | `types.py`, `config.py`, `config3d.py` | Tipos compartilhados (`Vector2`, enums) e constantes (`Final`) |
-| `world/` | `Level` (colisão, `is_wall`, `has_line_of_sight`) e `map_data` (mapas em grade) — núcleo compartilhado |
+| `world/` | `Level` (colisão, `is_wall`, `has_line_of_sight`), `map_data` (mapas em grade) e `navigation` (`find_path`, BFS) — núcleo compartilhado |
 | `entities/`, `engine/`, `ui/` | Motor 2.5D: jogador/inimigo/arma, raycaster DDA, HUD |
 | `entities3d/` | `Camera` (yaw+pitch), `Player3D`, `Enemy3D` (modelo de caixas/cilindros), `Weapon3D` |
 | `engine3d/` | `context` (janela GL), `renderer3d`, `math3d`, `primitives`, `mesh`, `texture` (procedural), `shaders` (GLSL), `gl_utils` |
@@ -91,7 +91,7 @@ uv run python scripts/bench.py --compare antes.json  # compara com um resultado 
 - Toda lógica nova de jogo (física, colisão, IA, regras) **precisa de teste** em `tests/`.
 - Bug corrigido = teste de regressão que falharia antes da correção.
 - Testes de renderização/GL só via `test_gl_smoke.py` (skip automático sem contexto).
-- Meta atual: 94 testes + 1 smoke GL; não reduza.
+- Meta atual: 109 testes + 1 smoke GL; não reduza.
 - Mudança que pode afetar desempenho (IA, raycasting, render): rode `scripts/bench.py` antes e
   depois e cite os números (com a máquina). Não afirme ganho sem medição.
 
@@ -115,11 +115,12 @@ refletem a mudança (inclusive contagem de testes, se citada); (4) `CHANGELOG.md
 
 ## Estado atual e próximos passos
 
-Versão **0.2.3**. Pendências conhecidas (detalhes e prioridades no "Roadmap" da arquitetura):
+Versão **0.3.0**. Pendências conhecidas (detalhes e prioridades no "Roadmap" da arquitetura):
 
 - Mac (M5, macOS 27.2): testes, smoke GL e benchmark passam; falta confirmar visualmente Retina,
   MSAA e captura do mouse. Confirmar o primeiro run do CI.
-- IA dos inimigos já respeita linha de visão, mas não tem memória da última posição nem pathfinding.
+- IA: linha de visão + memória (vai até a última posição vista pela grade e desiste após 5 s).
+  Ainda persegue em linha reta enquanto vê o jogador e não reage a tiro vindo de fora da visão.
 - Só existe o Nível 1; falta carregador de níveis/progressão.
 - `Game` e `Game3D` duplicam loop/estados; candidatos a uma base comum.
 - Placeholder `SEU_USUARIO` nas URLs do GitHub (`pyproject.toml`, `README.md`, `CONTRIBUTING.md`).

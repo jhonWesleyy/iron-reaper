@@ -160,36 +160,53 @@ estado.
 
 ## Entidades e IA dos inimigos
 
-`entities/enemy.py` implementa uma máquina de estados local por inimigo
-(`EntityState`):
+`entities/enemy.py` (e, com as constantes de `config3d`, `entities3d/enemy3d.py`)
+implementa uma máquina de estados local por inimigo (`EntityState`):
 
 ```
-   jogador no raio de visão (ENEMY_SIGHT_RANGE) e sem parede no caminho
-   IDLE ───────────────────────────────────────────────► CHASING
-    ▲                                                         │
-    └──────────── perde a linha de visão ou sai do raio ──────┤
-                                                              │
-                              jogador entra em ENEMY_ATTACK_RANGE
-                                                              ▼
-                                                          ATTACKING
-                                                              │
-                                          vida chega a zero (qualquer estado)
-                                                              ▼
-                                                            DEAD
+          jogador no raio de visão (ENEMY_SIGHT_RANGE) e sem parede no caminho
+   IDLE ─────────────────────────────────────────────────────► CHASING ◄──┐
+    ▲                                                             │  ▲     │
+    │                         jogador entra em ENEMY_ATTACK_RANGE │  │     │ volta a
+    │                                                             ▼  │     │ vê-lo
+    │                                                          ATTACKING   │
+    │                                                             │        │
+    │               perde a linha de visão ou sai do raio (de CHASING ou   │
+    │               ATTACKING): guarda a última posição vista              │
+    │                                                             ▼        │
+    └──── ENEMY_MEMORY_DURATION (5 s) sem rever o jogador ──── SEARCHING ──┘
+
+            vida chega a zero (qualquer estado) ──► DEAD
 ```
 
 A cada chamada de `Enemy.update`, o inimigo:
 
 1. Decrementa seu temporizador de ataque (`_attack_timer`).
 2. Mede a distância até o jogador.
-3. Se o jogador está fora de `ENEMY_SIGHT_RANGE` **ou** uma parede bloqueia a
-   linha de visão (`Level.has_line_of_sight`), volta a `IDLE` e não ataca. A
-   distância é testada primeiro por ser mais barata que a linha de visão.
-4. Com o jogador visível, decide entre atacar (`ENEMY_ATTACK_RANGE`) e
-   perseguir.
-5. Se estiver perseguindo, move-se em linha reta na direção do jogador,
-   testando colisão em cada eixo separadamente (mesmo princípio do
-   `Player.move`).
+3. **Com o jogador visível** (dentro de `ENEMY_SIGHT_RANGE` e sem parede no
+   caminho, via `Level.has_line_of_sight`; a distância é testada primeiro por
+   ser mais barata): guarda uma **cópia** da posição do jogador em
+   `last_seen_position`, renova a memória para `ENEMY_MEMORY_DURATION` e
+   decide entre atacar (`ENEMY_ATTACK_RANGE`) e perseguir em linha reta
+   (colisão por eixo, mesmo princípio do `Player.move`).
+4. **Sem visão e sem memória**: fica em `IDLE` (nunca viu o jogador, ou já desistiu).
+5. **Sem visão, com memória** (`SEARCHING`): desconta o tempo de memória; no
+   primeiro passo calcula a rota até a última posição vista com
+   `world.navigation.find_path` (BFS em 4 direções) e passa a segui-la — centro
+   de cada tile intermediário e, por fim, o ponto exato onde viu o jogador. Ao
+   chegar, fica ali "procurando" até a memória acabar. Quando o tempo (contado
+   desde que perdeu o jogador de vista) chega a zero, apaga a memória e volta a
+   `IDLE`. Se não houver rota, espera parado até desistir.
+
+No 3D o inimigo também se vira para o próximo ponto da rota e balança ao andar
+em `SEARCHING`, como em `CHASING`.
+
+**Navegação (`world/navigation.py`)**: `find_path(level, start, goal)` devolve
+a lista de tiles do caminho mais curto (incluindo início e fim) ou `None` se
+início/fim forem parede ou se não houver caminho. Só vizinhos ortogonais, para
+que a rota não corte quinas onde a colisão circular travaria. BFS basta com
+custo 1 por tile e mapas de 16x16; trocar por A* se surgirem mapas grandes ou
+custos por tile.
 
 O método retorna a quantidade de dano causado neste frame — o `Game` é quem
 decide o que fazer com esse valor (aplicar ao `Player`), mantendo o `Enemy`
@@ -234,8 +251,13 @@ A suíte (`tests/`, executada com `pytest`) é dividida por módulo:
 - `test_level.py`: valida consultas de tile e colisão circular.
 - `test_player.py`: valida movimento, colisão, vida e rotação.
 - `test_enemy.py`: valida as transições de estado da IA (idle → chasing →
-  attacking → dead), o cooldown de ataque e que paredes bloqueiam perseguição
-  e ataque (linha de visão).
+  attacking → dead), o cooldown de ataque, que paredes bloqueiam perseguição
+  e ataque (linha de visão) e a memória: vai até a última posição vista,
+  contorna a parede pela abertura, retoma a perseguição ao rever o jogador e
+  desiste após `ENEMY_MEMORY_DURATION`. `test_enemy3d.py` repete os mesmos casos.
+- `test_navigation.py`: o caminho contorna paredes (e é o mais curto), não há
+  caminho para tile isolado nem de/para parede, e todo spawn do Nível 1 tem
+  rota até o início.
 - `test_weapon.py`: valida consumo de munição, cooldown de tiro, o cone de
   mira do hitscan e o bloqueio do tiro por paredes (linha de visão).
 - Motor 3D: `test_camera3d.py`, `test_player3d.py`, `test_enemy3d.py`,
@@ -301,12 +323,11 @@ amostragem de pixels de uma imagem carregada via `pygame.image.load`.
   texturas (ver seção anterior).
 - **Colisão por amostragem de pontos**: suficiente para mapas ortogonais
   simples, mas não é uma verdadeira detecção de colisão círculo-vs-segmento.
-- **Inimigos sem memória nem pathfinding**: a IA só persegue/ataca com linha
-  de visão, mas ao perdê-la para na hora (não vai até a última posição vista)
-  e, enquanto vê o jogador, anda em linha reta, podendo travar em quinas.
-- **IA simples**: os inimigos não desviam de obstáculos complexos nem se
-  comunicam entre si; é uma máquina de estados reativa, não um sistema de
-  pathfinding (ex.: A*).
+- **Perseguição em linha reta**: enquanto vê o jogador o inimigo anda reto até
+  ele e pode travar em quinas (a rota da grade só é usada ao procurar).
+- **IA simples**: não há visão em cone (o inimigo enxerga em 360°), não reage a
+  tiros vindos de fora do seu alcance de visão e não se comunica com outros
+  inimigos.
 - **Um único nível jogável por padrão**: a arquitetura suporta múltiplos
   níveis (ver "Adicionar um novo nível"), mas a progressão entre eles ainda
   não está implementada no `Game`.
@@ -434,6 +455,7 @@ mínimo) dos trechos que pesam num frame:
 | `hud3d_cpu (montagem)` | Construção das superfícies do HUD 3D + conversão para bytes RGBA (sem GPU) |
 | `ai_2d/ai_3d idle` | 60 passos (1 s de jogo, `dt = 1/60`) dos 4 inimigos, jogador no início (ninguém o vê) |
 | `ai_2d/ai_3d chase` | Idem, jogador em `(3.5, 8.5)`: um inimigo o vê e persegue (LOS + movimento) |
+| `ai_2d/ai_3d lost` | Um passo (fora do tempo) com o jogador visível em `(3.5, 8.5)`; depois ele "some" para o início e mede-se 1 s do que a IA faz sem vê-lo (memória + rota desde a 0.3.0) |
 | `scene_3d gl WxH` | Nível + inimigos + arma num framebuffer fora da tela, incluindo `ctx.finish()` |
 | `hud3d_gl (montagem + upload)` | `hud3d.draw_hud` completo (superfícies → texturas → quads), com `ctx.finish()` |
 
@@ -493,6 +515,28 @@ alcance é 9 tiles, então três inimigos checam a visão nos dois cenários e o
 tempos ficam iguais. Os números antigos (Linux, Mesa llvmpipe) não são comparáveis:
 outra máquina e outro método.
 
+**Marco 3 (memória + pathfinding), antes x depois — mesma máquina, janelas do
+jogo fechadas, `--no-gl --iterations 1000 --warmup 100`.** "Antes" é o código
+do commit `91b0028` (0.2.3) rodado com o `scripts/bench.py` atual
+(`PYTHONPATH` apontando para uma cópia extraída com `git archive`); duas
+execuções de cada lado. Arquivo do "depois": `docs/benchmarks/0.3.0-macos27.2-m5-cpu.json`.
+
+| Trecho (mediana, ms) | Antes (0.2.3) | Depois (0.3.0) | Δ mediana |
+|----------------------|---------------|----------------|-----------|
+| `ai_2d idle` | 0,531 / 0,531 | 0,534 / 0,540 | +0,5% / +1,8% |
+| `ai_2d chase` | 0,374 / 0,373 | 0,385 / 0,386 | +3,1% / +3,6% |
+| `ai_2d lost` | 0,530 / 0,532 | 0,624 / 0,626 | +17,7% / +17,8% |
+| `ai_3d idle` | 0,540 / 0,539 | 0,544 / 0,548 | +0,8% / +1,6% |
+| `ai_3d chase` | 0,534 / 0,534 | 0,547 / 0,553 | +2,4% / +3,4% |
+| `ai_3d lost` | 0,541 / 0,541 | 0,639 / 0,646 | +18,3% / +19,6% |
+
+Os Δ comparam cada execução com a base correspondente. Leitura: o custo novo
+aparece só quando um inimigo está procurando — cerca de +0,1 ms por segundo de
+jogo, ~1,6 µs por passo para o inimigo que segue a rota (antes ele parava em
+`IDLE`). `idle` e `chase` subiram até +3,6%, perto do ruído medido (±3%); não
+dá para afirmar diferença ali. A BFS roda uma vez por perda de visão, não a
+cada frame.
+
 ---
 
 ## Camadas e regras de dependência
@@ -503,7 +547,7 @@ pode importar de camadas **iguais ou inferiores**.
 | Camada | Módulos | Pode importar | Regras |
 |--------|---------|---------------|--------|
 | 0 | `types.py`, `config.py`, `config3d.py` | nada interno | Só tipos e constantes (`Final`). Sem lógica. |
-| 1 | `world/` (`level.py`, `map_data.py`) | camada 0 | Fonte única da verdade sobre paredes, colisão e linha de visão. Sem `pygame`/`moderngl`. |
+| 1 | `world/` (`level.py`, `map_data.py`, `navigation.py`) | camada 0 | Fonte única da verdade sobre paredes, colisão e linha de visão. Sem `pygame`/`moderngl`. |
 | 2a | `engine3d/` utilitários: `math3d`, `primitives`, `gl_utils`, `mesh`, `shaders`, `texture`; `engine/raycaster.py` | camadas 0–1 | **Não** importam `entities*`, `ui*` nem `game*`. |
 | 2b | `entities/`, `entities3d/` | camadas 0–1 e utilitários 2a (`math3d`, `primitives`) | Lógica pura e testável sem display: **proibido** importar `pygame`/`moderngl`. |
 | 3 | `engine/renderer.py`, `engine3d/renderer3d.py`, `world3d/level_builder.py`, `ui/`, `ui3d/` | camadas 0–2 | `renderer3d.py` é o único módulo de `engine3d/` que conhece `entities3d/`. |
@@ -552,8 +596,10 @@ Consequências práticas:
 **Combate**
 - `Weapon*.fire(player, enemies, level)`: **sempre passe `level`** — sem ele o
   tiro ignora paredes (o parâmetro é opcional só por compatibilidade).
-- A IA dos inimigos só persegue/ataca com linha de visão (`Level.has_line_of_sight`)
-  e volta a `IDLE` ao perdê-la; ainda não há memória da última posição nem pathfinding.
+- A IA dos inimigos só persegue/ataca com linha de visão (`Level.has_line_of_sight`).
+  Ao perdê-la entra em `SEARCHING`: vai pela grade até a última posição vista e
+  desiste após `ENEMY_MEMORY_DURATION` (5 s). Guarde **cópias** de `Vector2`
+  (`player.position` é mutável e muda no próximo frame).
 
 **Entrada**
 - O mouse só é capturado em `GameMode.PLAYING` (`_sync_mouse_capture`). Novos
@@ -591,8 +637,9 @@ com testes e atualização desta documentação.
   captura de mouse, e confirmar o primeiro run do CI (Linux + macOS).
 
 **P1 — Jogabilidade central**
-- ~~IA com linha de visão~~ (feito na 0.2.2). Próximo: memória da última
-  posição vista e pathfinding em grade (BFS/A*) para contornar paredes.
+- ~~IA com linha de visão~~ (0.2.2) e ~~memória da última posição + pathfinding
+  em grade~~ (0.3.0). Próximo, se fizer falta: usar a rota também na
+  perseguição (quinas) e reagir a tiros recebidos fora da visão.
 - **Vários níveis** + carregador de mapas (ex.: arquivos de dados) e progressão
   (`Game`/`Game3D` hoje só têm o Nível 1).
 - Itens coletáveis (vida/munição), portas e chaves.

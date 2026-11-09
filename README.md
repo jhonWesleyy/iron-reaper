@@ -28,6 +28,8 @@ atmosférica. Tipagem estática completa, gerenciado com `uv` + `ruff`.
   automaticamente via `ctx.screen.size` (usado no aspect ratio; o HUD usa coordenadas lógicas)
 - Tiros não atravessam paredes e inimigos só perseguem/atacam quem enxergam
   (checagem de linha de visão, nos dois motores)
+- Inimigos com memória: ao perder o jogador de vista, vão até a última posição
+  em que o viram (rota em grade contornando paredes) e desistem após 5 s
 
 ### Motor 2.5D clássico (`iron-reaper`)
 - Raycasting DDA (o algoritmo original do Wolfenstein 3D)
@@ -36,7 +38,7 @@ atmosférica. Tipagem estática completa, gerenciado com `uv` + `ruff`.
 ### Infraestrutura
 - 100% tipado estaticamente (`mypy --strict`, 40 arquivos de código)
 - Lint e formatação com `ruff`
-- 94 testes automatizados (`pytest`) que rodam sem GPU/display, mais um teste de fumaça
+- 109 testes automatizados (`pytest`) que rodam sem GPU/display, mais um teste de fumaça
   OpenGL que é ignorado automaticamente quando não há contexto GL
 - Dependências enxutas: matemática de matrizes própria (`math3d`, só NumPy), sem libs sem manutenção
 - CI no GitHub Actions (Linux + macOS, Python 3.12 e 3.14) em `.github/workflows/ci.yml`
@@ -120,11 +122,11 @@ iron-reaper/
 │   │   └── gl_utils.py     # Helpers tipados para uniforms do moderngl
 │   ├── entities/           # Jogador, inimigo, arma (motor 2.5D)
 │   ├── entities3d/         # Câmera, jogador, inimigo, arma (motor 3D)
-│   ├── world/              # Dados de mapa e colisão (compartilhados)
+│   ├── world/              # Mapa, colisão, linha de visão e navigação em grade (compartilhados)
 │   ├── world3d/            # Construtor de geometria 3D a partir do grid
 │   ├── ui/                 # HUD e menus do motor 2.5D
 │   └── ui3d/               # HUD (overlay 2D) e menus do motor 3D
-└── tests/                  # 94 testes automatizados (pytest) + smoke test OpenGL
+└── tests/                  # 109 testes automatizados (pytest) + smoke test OpenGL
 ```
 
 Veja [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) para uma explicação detalhada

@@ -1,0 +1,88 @@
+{
+  "metadata": {
+    "date_utc": "2026-11-09T06:58:28+00:00",
+    "iron_reaper": "0.2.3",
+    "python": "3.12.13",
+    "os": "macOS 27.2",
+    "machine": "arm64",
+    "cpu": "Apple M5",
+    "pygame": "2.5.7",
+    "numpy": "2.5.0",
+    "moderngl": "5.12.0",
+    "gl_renderer": "sem contexto GL (cena 3D não medida)"
+  },
+  "results": [
+    {
+      "name": "raycast_2d",
+      "samples": 1000,
+      "median_ms": 0.217459,
+      "p95_ms": 0.22775204999999998,
+      "mean_ms": 0.218950838,
+      "min_ms": 0.213291
+    },
+    {
+      "name": "frame_2d (cena + HUD)",
+      "samples": 1000,
+      "median_ms": 1.04625,
+      "p95_ms": 1.0965350999999999,
+      "mean_ms": 1.0612769659999999,
+      "min_ms": 0.998083
+    },
+    {
+      "name": "hud3d_cpu (montagem)",
+      "samples": 1000,
+      "median_ms": 0.133792,
+      "p95_ms": 0.14242224999999997,
+      "mean_ms": 0.13473786100000001,
+      "min_ms": 0.129459
+    },
+    {
+      "name": "ai_2d idle (4 inimigos x 60 passos)",
+      "samples": 1000,
+      "median_ms": 0.5339164999999999,
+      "p95_ms": 0.55996105,
+      "mean_ms": 0.542261921,
+      "min_ms": 0.527
+    },
+    {
+      "name": "ai_2d chase (4 inimigos x 60 passos)",
+      "samples": 1000,
+      "median_ms": 0.385458,
+      "p95_ms": 0.4082131,
+      "mean_ms": 0.39007458700000003,
+      "min_ms": 0.379
+    },
+    {
+      "name": "ai_2d lost (4 inimigos x 60 passos)",
+      "samples": 1000,
+      "median_ms": 0.62375,
+      "p95_ms": 0.6957993499999999,
+      "mean_ms": 0.6361302910000001,
+      "min_ms": 0.614875
+    },
+    {
+      "name": "ai_3d idle (4 inimigos x 60 passos)",
+      "samples": 1000,
+      "median_ms": 0.544125,
+      "p95_ms": 0.5706899,
+      "mean_ms": 0.5503297,
+      "min_ms": 0.537333
+    },
+    {
+      "name": "ai_3d chase (4 inimigos x 60 passos)",
+      "samples": 1000,
+      "median_ms": 0.546646,
+      "p95_ms": 0.5677961499999999,
+      "mean_ms": 0.550483661,
+      "min_ms": 0.541417
+    },
+    {
+      "name": "ai_3d lost (4 inimigos x 60 passos)",
+      "samples": 1000,
+      "median_ms": 0.6395,
+      "p95_ms": 0.67616105,
+      "mean_ms": 0.648544297,
+      "min_ms": 0.63275
+    }
+  ]
+}

@@ -72,6 +72,10 @@ _AI_TICKS_PER_SAMPLE: int = 60
 # Posição em que o inimigo de (3.5, 11.5) enxerga o jogador a ~3 tiles e o
 # persegue; os demais continuam sem linha de visão. Exercita LOS + movimento.
 _CHASE_PLAYER_POSITION: tuple[float, float] = (3.5, 8.5)
+# Cenário "lost": o inimigo vê o jogador em `_CHASE_PLAYER_POSITION` por um
+# passo (fora do tempo) e o jogador "some" para a posição inicial, fora da
+# vista. Mede o que a IA faz depois de perder o alvo (memória/pathfinding).
+_LOST_PLAYER_POSITION: tuple[float, float] = LEVEL_1_PLAYER_START
 # Mesma conversão de `game3d._PLAYER_START_YAW` (ângulo 2D 0 = leste → yaw 3D).
 _START_YAW: float = LEVEL_1_PLAYER_START_ANGLE + math.pi / 2
 _LIGHT_HEIGHT_OFFSET: float = 0.15
@@ -131,9 +135,15 @@ def measure(
 class _Ai2DScenario:
     """1 s de IA 2D (60 passos) para todos os inimigos do Nível 1, sempre do mesmo início."""
 
-    def __init__(self, level: Level, player_position: tuple[float, float]) -> None:
+    def __init__(
+        self,
+        level: Level,
+        player_position: tuple[float, float],
+        hide_position: tuple[float, float] | None = None,
+    ) -> None:
         self._level = level
         self._player_position = player_position
+        self._hide_position = hide_position
         self._reset()
 
     def _reset(self) -> None:
@@ -142,21 +152,33 @@ class _Ai2DScenario:
 
     def setup(self) -> None:
         self._reset()
+        if self._hide_position is not None:
+            self._step()
+            self.player = Player(self._hide_position, LEVEL_1_PLAYER_START_ANGLE)
+
+    def _step(self) -> None:
+        for enemy in self.enemies:
+            enemy.update(_FIXED_DELTA, self.player, self._level)
 
     def simulate(self) -> None:
         # O dano devolvido é ignorado de propósito: o jogador não morre e o
         # cenário continua idêntico entre execuções.
         for _ in range(_AI_TICKS_PER_SAMPLE):
-            for enemy in self.enemies:
-                enemy.update(_FIXED_DELTA, self.player, self._level)
+            self._step()
 
 
 class _Ai3DScenario:
     """Equivalente 3D de `_Ai2DScenario` (Enemy3D/Player3D)."""
 
-    def __init__(self, level: Level, player_position: tuple[float, float]) -> None:
+    def __init__(
+        self,
+        level: Level,
+        player_position: tuple[float, float],
+        hide_position: tuple[float, float] | None = None,
+    ) -> None:
         self._level = level
         self._player_position = player_position
+        self._hide_position = hide_position
         self._reset()
 
     def _reset(self) -> None:
@@ -165,11 +187,17 @@ class _Ai3DScenario:
 
     def setup(self) -> None:
         self._reset()
+        if self._hide_position is not None:
+            self._step()
+            self.player = Player3D(self._hide_position, _START_YAW)
+
+    def _step(self) -> None:
+        for enemy in self.enemies:
+            enemy.update(_FIXED_DELTA, self.player, self._level)
 
     def simulate(self) -> None:
         for _ in range(_AI_TICKS_PER_SAMPLE):
-            for enemy in self.enemies:
-                enemy.update(_FIXED_DELTA, self.player, self._level)
+            self._step()
 
 
 def run_cpu_benchmarks(iterations: int, warmup: int) -> list[BenchResult]:
@@ -210,8 +238,16 @@ def run_cpu_benchmarks(iterations: int, warmup: int) -> list[BenchResult]:
     ai_scenarios: list[tuple[str, _Ai2DScenario | _Ai3DScenario]] = [
         ("ai_2d idle (4 inimigos x 60 passos)", _Ai2DScenario(level, LEVEL_1_PLAYER_START)),
         ("ai_2d chase (4 inimigos x 60 passos)", _Ai2DScenario(level, _CHASE_PLAYER_POSITION)),
+        (
+            "ai_2d lost (4 inimigos x 60 passos)",
+            _Ai2DScenario(level, _CHASE_PLAYER_POSITION, _LOST_PLAYER_POSITION),
+        ),
         ("ai_3d idle (4 inimigos x 60 passos)", _Ai3DScenario(level, LEVEL_1_PLAYER_START)),
         ("ai_3d chase (4 inimigos x 60 passos)", _Ai3DScenario(level, _CHASE_PLAYER_POSITION)),
+        (
+            "ai_3d lost (4 inimigos x 60 passos)",
+            _Ai3DScenario(level, _CHASE_PLAYER_POSITION, _LOST_PLAYER_POSITION),
+        ),
     ]
     for name, scenario in ai_scenarios:
         samples = measure(scenario.simulate, iterations, warmup, setup=scenario.setup)

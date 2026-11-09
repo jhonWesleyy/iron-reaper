@@ -3,6 +3,29 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 Versionamento: [SemVer](https://semver.org/lang/pt-BR/)
 
+## [0.3.0] - 2026-11-09
+
+### Adicionado
+
+- Memória dos inimigos (2D e 3D): ao perder o jogador de vista, o inimigo entra
+  no novo estado `SEARCHING`, vai até a última posição em que o viu e continua
+  procurando; volta a `IDLE` após `ENEMY_MEMORY_DURATION` (5 s, em `config.py`
+  e `config3d.py`) sem revê-lo. Se o vir de novo, retoma a perseguição.
+- `world/navigation.py`: caminho mais curto em grade (BFS, 4 direções) usado
+  na procura para contornar paredes, sem `pygame`/`moderngl`.
+- Testes: navegação (contorna parede, tile isolado, spawns do Nível 1) e
+  memória nos dois motores (vai até a última posição, contorna a parede,
+  retoma a perseguição, desiste após o tempo).
+- Benchmark: cenário `ai_*d lost` (inimigo que perdeu o jogador de vista) e
+  medições antes/depois em `docs/ARCHITECTURE.md`.
+
+### Alterado
+
+- No 3D, o inimigo se vira para onde anda e balança também ao procurar.
+- O passo de movimento do inimigo não ultrapassa mais o ponto de destino.
+- Custo medido (Apple M5): `ai_*d lost` +18–20% na mediana (~+0,1 ms por
+  segundo de jogo); `idle` e `chase` até +3,6%, perto do ruído (±3%).
+
 ## [0.2.3] - 2026-11-09
 
 ### Adicionado

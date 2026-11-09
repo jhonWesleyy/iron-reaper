@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from iron_reaper.config import ENEMY_MEMORY_DURATION
 from iron_reaper.entities.enemy import Enemy
 from iron_reaper.entities.player import Player
-from iron_reaper.types import EntityState
+from iron_reaper.types import EntityState, Vector2
 from iron_reaper.world.level import Level
 
 _OPEN_FIELD: list[list[int]] = [[1] * 20] + [[1] + [0] * 18 + [1] for _ in range(18)] + [[1] * 20]
@@ -94,3 +95,109 @@ def test_enemy_does_not_attack_through_wall() -> None:
 
     assert damage == 0
     assert enemy.state == EntityState.IDLE
+
+
+# --- Memória e procura (perdeu o jogador de vista) ---------------------------
+
+# Parede na coluna x=10 com uma única abertura em (10, 6), e um "bolso" em
+# (1, 1) cercado de paredes onde o jogador pode se esconder de qualquer ponto.
+_POCKET_TILES = ((2, 1), (1, 2), (2, 2))
+_GAP_FIELD: list[list[int]] = [
+    [
+        1 if x in (0, 19) or y in (0, 19) or (x == 10 and y != 6) or (x, y) in _POCKET_TILES else 0
+        for x in range(20)
+    ]
+    for y in range(20)
+]
+_HIDDEN_SPOT = (1.5, 1.5)
+_STEP = 1.0 / 60.0
+
+
+def _state_of(enemy: Enemy) -> EntityState:
+    # Lido por função: o mypy estreita `enemy.state` após um assert e acusaria
+    # "comparação impossível" nas checagens seguintes, que mudam com o update.
+    return enemy.state
+
+
+def _simulate(enemy: Enemy, player: Player, level: Level, seconds: float) -> None:
+    for _ in range(round(seconds / _STEP)):
+        enemy.update(delta_time=_STEP, player=player, level=level)
+
+
+def _lose_sight(enemy: Enemy, level: Level) -> tuple[Player, tuple[float, float]]:
+    """Faz o inimigo ver o jogador uma vez e depois o esconde; devolve (jogador, onde foi visto)."""
+    seen_at = (8.0, 5.5)
+    player = Player(start_position=seen_at, start_angle=0.0)
+    enemy.update(delta_time=_STEP, player=player, level=level)
+    assert _state_of(enemy) == EntityState.CHASING
+    # Muda a posição do MESMO objeto: a memória precisa ser uma cópia.
+    player.position.x, player.position.y = _HIDDEN_SPOT
+    return player, seen_at
+
+
+def test_enemy_goes_to_last_seen_position_after_losing_sight() -> None:
+    level = Level(_GAP_FIELD)
+    enemy = Enemy(position=(4.5, 5.5))
+    player, seen_at = _lose_sight(enemy, level)
+
+    _simulate(enemy, player, level, seconds=3.0)
+
+    assert _state_of(enemy) == EntityState.SEARCHING
+    assert enemy.last_seen_position is not None
+    assert enemy.last_seen_position.as_tuple() == seen_at
+    assert enemy.position.distance_to(Vector2(*seen_at)) < 0.1
+
+
+def test_enemy_gives_up_after_memory_duration() -> None:
+    level = Level(_GAP_FIELD)
+    enemy = Enemy(position=(4.5, 5.5))
+    player, _ = _lose_sight(enemy, level)
+
+    _simulate(enemy, player, level, seconds=ENEMY_MEMORY_DURATION - 0.1)
+    assert _state_of(enemy) == EntityState.SEARCHING
+
+    _simulate(enemy, player, level, seconds=0.2)
+    assert _state_of(enemy) == EntityState.IDLE
+    assert enemy.last_seen_position is None
+
+    resting_place = enemy.position.as_tuple()
+    _simulate(enemy, player, level, seconds=1.0)
+    assert _state_of(enemy) == EntityState.IDLE
+    assert enemy.position.as_tuple() == resting_place
+
+
+def test_enemy_resumes_chase_when_it_sees_player_again() -> None:
+    level = Level(_GAP_FIELD)
+    enemy = Enemy(position=(4.5, 5.5))
+    player, _ = _lose_sight(enemy, level)
+    _simulate(enemy, player, level, seconds=1.0)
+    assert _state_of(enemy) == EntityState.SEARCHING
+
+    player.position.x, player.position.y = (7.5, 8.5)  # volta a ficar à vista
+    enemy.update(delta_time=_STEP, player=player, level=level)
+
+    assert _state_of(enemy) == EntityState.CHASING
+    assert enemy.last_seen_position is not None
+    assert enemy.last_seen_position.as_tuple() == (7.5, 8.5)
+
+
+def test_search_follows_grid_path_around_wall() -> None:
+    level = Level(_GAP_FIELD)
+    enemy = Enemy(position=(13.5, 5.5))
+    player = Player(start_position=(11.5, 5.5), start_angle=0.0)
+    enemy.update(delta_time=_STEP, player=player, level=level)
+    player.position.x, player.position.y = _HIDDEN_SPOT
+    # O inimigo é levado para o outro lado da parede: a linha reta até onde viu
+    # o jogador cruza a parede, então só chega lá pela abertura em (10, 6).
+    enemy.position = Vector2(8.5, 5.5)
+    target = Vector2(11.5, 5.5)
+
+    visited: set[tuple[int, int]] = set()
+    for _ in range(round(4.0 / _STEP)):
+        enemy.update(delta_time=_STEP, player=player, level=level)
+        visited.add((int(enemy.position.x), int(enemy.position.y)))
+        assert not level.is_wall(enemy.position.x, enemy.position.y)
+
+    assert (10, 6) in visited
+    assert enemy.position.distance_to(target) < 0.1
+    assert _state_of(enemy) == EntityState.SEARCHING

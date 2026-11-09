@@ -50,6 +50,7 @@ class EntityState(Enum):
     IDLE = auto()
     CHASING = auto()
     ATTACKING = auto()
+    SEARCHING = auto()  # perdeu o jogador de vista e vai até onde o viu por último
     HURT = auto()
     DEAD = auto()
 

@@ -49,6 +49,11 @@ ENEMY_SIGHT_RANGE: Final[float] = 9.0
 ENEMY_ATTACK_DAMAGE: Final[int] = 8
 ENEMY_ATTACK_COOLDOWN: Final[float] = 1.0
 ENEMY_MAX_HEALTH: Final[int] = 60
+# Memória: depois de perder o jogador de vista, o inimigo vai até a última
+# posição em que o viu e continua procurando por este tempo antes de desistir.
+ENEMY_MEMORY_DURATION: Final[float] = 5.0  # segundos
+# Distância (em tiles) a partir da qual um ponto do caminho conta como alcançado.
+ENEMY_WAYPOINT_TOLERANCE: Final[float] = 0.05
 
 # --- Arma -------------------------------------------------------------------
 

@@ -15,7 +15,7 @@ def draw_main_menu(surface: pygame.Surface, font: pygame.font.Font) -> None:
         [
             "IRON REAPER",
             "",
-            "WASD para mover  |  Mouse/Setas para olhar  |  ESPAÇO para atirar",
+            "WASD mover  |  Mouse/Setas olhar  |  Clique ou ESPAÇO atirar",
             "ESC para pausar",
             "",
             "Pressione ENTER para começar",

@@ -21,7 +21,9 @@ atmosférica. Tipagem estática completa, gerenciado com `uv` + `ruff`.
 - Inimigos "Steel Reaper" compostos de caixas e cilindros procedurais, com olhos
   emissivos e balanço ao caminhar
 - Viewmodel da arma em primeira pessoa com efeito de clarão de disparo
-- HUD com vida, munição, pontuação e minimapa; mira de cruz no centro da tela
+- HUD com vida, munição, pontuação e minimapa; mira de cruz no centro da tela,
+  que fica vermelha por um instante quando o tiro acerta
+- Tiro com caixa de acerto do tamanho do inimigo: cabeça, torso e pernas contam
 - Projetado para macOS (contexto GL 3.3 Core com `GL_CONTEXT_FORWARD_COMPATIBLE_FLAG`) e Linux —
   veja o [estado de verificação por plataforma](#estado-de-verificação-por-plataforma)
 - Suporte a monitores HiDPI/Retina: o tamanho real do framebuffer é detectado
@@ -35,10 +37,15 @@ atmosférica. Tipagem estática completa, gerenciado com `uv` + `ruff`.
 - Raycasting DDA (o algoritmo original do Wolfenstein 3D)
 - Paredes, inimigos como sprites billboard e minimapa
 
+### Nos dois motores
+- Efeitos sonoros **sintetizados em código** (tiro, acerto, morte e alerta do
+  inimigo, dano, clique sem munição), sem arquivos de áudio. Sem dispositivo de
+  áudio, o jogo roda mudo em vez de falhar.
+
 ### Infraestrutura
-- 100% tipado estaticamente (`mypy --strict`, 40 arquivos de código)
+- 100% tipado estaticamente (`mypy --strict`, 44 arquivos de código)
 - Lint e formatação com `ruff`
-- 109 testes automatizados (`pytest`) que rodam sem GPU/display, mais um teste de fumaça
+- 127 testes automatizados (`pytest`) que rodam sem GPU/display, mais um teste de fumaça
   OpenGL que é ignorado automaticamente quando não há contexto GL
 - Dependências enxutas: matemática de matrizes própria (`math3d`, só NumPy), sem libs sem manutenção
 - CI no GitHub Actions (Linux + macOS, Python 3.12 e 3.14) em `.github/workflows/ci.yml`
@@ -91,7 +98,7 @@ uv run iron-reaper
 | `W` `A` `S` `D` | Mover |
 | Mouse ou `←` `→` | Olhar / girar |
 | Mouse (cima/baixo) | Olhar para cima/baixo (só no motor 3D) |
-| `Espaço` | Atirar |
+| Clique esquerdo ou `Espaço` | Atirar |
 | `Esc` | Pausar / despausar |
 | `Enter` | Iniciar / reiniciar a partida |
 
@@ -124,9 +131,10 @@ iron-reaper/
 │   ├── entities3d/         # Câmera, jogador, inimigo, arma (motor 3D)
 │   ├── world/              # Mapa, colisão, linha de visão e navigação em grade (compartilhados)
 │   ├── world3d/            # Construtor de geometria 3D a partir do grid
+│   ├── audio/              # Efeitos sonoros sintetizados (synth) e reprodução (player)
 │   ├── ui/                 # HUD e menus do motor 2.5D
 │   └── ui3d/               # HUD (overlay 2D) e menus do motor 3D
-└── tests/                  # 109 testes automatizados (pytest) + smoke test OpenGL
+└── tests/                  # 127 testes automatizados (pytest) + smoke test OpenGL
 ```
 
 Veja [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) para uma explicação detalhada

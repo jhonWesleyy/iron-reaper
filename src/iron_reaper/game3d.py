@@ -12,6 +12,8 @@ import math
 import numpy as np
 import pygame
 
+from iron_reaper.audio.player import SoundPlayer
+from iron_reaper.audio.synth import SoundEffect
 from iron_reaper.config3d import (
     LIGHTING,
     MOUSE_SENSITIVITY,
@@ -24,7 +26,7 @@ from iron_reaper.engine3d.renderer3d import FrameContext, Renderer3D
 from iron_reaper.entities3d.enemy3d import Enemy3D
 from iron_reaper.entities3d.player3d import Player3D
 from iron_reaper.entities3d.weapon3d import Weapon3D
-from iron_reaper.types import GameMode
+from iron_reaper.types import EntityState, GameMode
 from iron_reaper.ui3d import hud3d
 from iron_reaper.ui3d.overlay import OverlayRenderer
 from iron_reaper.world.level import Level
@@ -36,6 +38,10 @@ from iron_reaper.world.map_data import (
 )
 
 _SCORE_PER_KILL: int = 100
+# Botão esquerdo do mouse no pygame; dispara junto com a tecla ESPAÇO.
+_LEFT_MOUSE_BUTTON: int = 1
+# Estados em que um inimigo antes parado "acordou" ao ver o jogador (toca o alerta).
+_ALERT_STATES: frozenset[EntityState] = frozenset({EntityState.CHASING, EntityState.ATTACKING})
 # O mapa define o ângulo inicial na convenção 2D (0 = leste, +x). Na câmera 3D,
 # yaw=0 olha para -Z (norte), então somamos 90 graus para olhar na mesma direção.
 _PLAYER_START_YAW: float = LEVEL_1_PLAYER_START_ANGLE + math.pi / 2
@@ -48,6 +54,7 @@ class Game3D:
     def __init__(self) -> None:
         self.window: GLWindow = GLWindow()
         self.font: pygame.font.Font = pygame.font.SysFont("consolas", 22)
+        self.sounds: SoundPlayer = SoundPlayer()
 
         self.mode: GameMode = GameMode.MENU
         self.running: bool = True
@@ -98,6 +105,12 @@ class Game3D:
                 self.running = False
             elif event.type == pygame.KEYDOWN:
                 self._handle_keydown(event.key)
+            elif (
+                event.type == pygame.MOUSEBUTTONDOWN
+                and event.button == _LEFT_MOUSE_BUTTON
+                and self.mode is GameMode.PLAYING
+            ):
+                self._fire_weapon()
             elif event.type == pygame.MOUSEMOTION and self.mode is GameMode.PLAYING:
                 self.player.look(
                     event.rel[0] * MOUSE_SENSITIVITY, -event.rel[1] * MOUSE_SENSITIVITY
@@ -126,8 +139,21 @@ class Game3D:
         self.mode = GameMode.PLAYING
 
     def _fire_weapon(self) -> None:
+        ammo_before = self.player.ammo
         target = self.weapon.fire(self.player, self.enemies, self.level)
-        if target is not None and not target.is_alive:
+        if self.player.ammo == ammo_before:
+            # Não disparou: em cooldown (silêncio) ou sem munição ("clique" seco).
+            if ammo_before == 0 and self.weapon.can_fire:
+                self.sounds.play(SoundEffect.EMPTY_CLICK)
+            return
+
+        self.sounds.play(SoundEffect.SHOT)
+        if target is None:
+            return
+        if target.is_alive:
+            self.sounds.play(SoundEffect.HIT)
+        else:
+            self.sounds.play(SoundEffect.ENEMY_DEATH)
             self.player.score += _SCORE_PER_KILL
 
     def _update(self, delta_time: float) -> None:
@@ -139,9 +165,13 @@ class Game3D:
         self.weapon.update(delta_time)
 
         for enemy in self.enemies:
+            was_idle = enemy.state is EntityState.IDLE
             damage = enemy.update(delta_time, self.player, self.level)
+            if was_idle and enemy.state in _ALERT_STATES:
+                self.sounds.play(SoundEffect.ENEMY_ALERT)
             if damage > 0:
                 self.player.take_damage(damage)
+                self.sounds.play(SoundEffect.PLAYER_HURT)
 
         if not self.player.is_alive:
             self.mode = GameMode.GAME_OVER
@@ -165,7 +195,14 @@ class Game3D:
 
         self.overlay.begin_frame()
         if self.mode in (GameMode.PLAYING, GameMode.PAUSED):
-            hud3d.draw_hud(self.overlay, self.font, self.player, self.level, self.enemies)
+            hud3d.draw_hud(
+                self.overlay,
+                self.font,
+                self.player,
+                self.level,
+                self.enemies,
+                hit_marker=self.weapon.is_showing_hit_marker,
+            )
         if self.mode is GameMode.MENU:
             hud3d.draw_menu_overlay(self.overlay, self.font, self._main_menu_lines())
         elif self.mode is GameMode.PAUSED:
@@ -199,7 +236,7 @@ class Game3D:
         return [
             "IRON REAPER 3D",
             "",
-            "WASD mover | Mouse olhar | ESPAÇO atirar | ESC pausar",
+            "WASD mover | Mouse olhar | Clique ou ESPAÇO atirar | ESC pausar",
             "",
             "Pressione ENTER para começar",
         ]

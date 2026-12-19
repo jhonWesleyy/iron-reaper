@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import pygame
 
+from iron_reaper.audio.player import SoundPlayer
+from iron_reaper.audio.synth import SoundEffect
 from iron_reaper.config import FPS, PLAYER_START_AMMO, SCREEN_HEIGHT, SCREEN_WIDTH
 from iron_reaper.engine.renderer import render_frame
 from iron_reaper.entities.enemy import Enemy
 from iron_reaper.entities.player import Player
 from iron_reaper.entities.weapon import Weapon
-from iron_reaper.types import GameMode
+from iron_reaper.types import EntityState, GameMode
 from iron_reaper.ui import hud, menu
 from iron_reaper.world.level import Level
 from iron_reaper.world.map_data import (
@@ -20,6 +22,10 @@ from iron_reaper.world.map_data import (
 )
 
 _SCORE_PER_KILL: int = 100
+# Botão esquerdo do mouse no pygame; dispara junto com a tecla ESPAÇO.
+_LEFT_MOUSE_BUTTON: int = 1
+# Estados em que um inimigo antes parado "acordou" ao ver o jogador (toca o alerta).
+_ALERT_STATES: frozenset[EntityState] = frozenset({EntityState.CHASING, EntityState.ATTACKING})
 
 
 class Game:
@@ -37,6 +43,7 @@ class Game:
         self.screen: pygame.Surface = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         self.clock: pygame.time.Clock = pygame.time.Clock()
         self.font: pygame.font.Font = pygame.font.SysFont("consolas", 22)
+        self.sounds: SoundPlayer = SoundPlayer()
 
         self.mode: GameMode = GameMode.MENU
         self.running: bool = True
@@ -78,6 +85,12 @@ class Game:
                 self.running = False
             elif event.type == pygame.KEYDOWN:
                 self._handle_keydown(event.key)
+            elif (
+                event.type == pygame.MOUSEBUTTONDOWN
+                and event.button == _LEFT_MOUSE_BUTTON
+                and self.mode is GameMode.PLAYING
+            ):
+                self._fire_weapon()
             elif event.type == pygame.MOUSEMOTION and self.mode is GameMode.PLAYING:
                 mouse_sensitivity = 0.0028
                 self.player.rotate_by(event.rel[0] * mouse_sensitivity)
@@ -106,8 +119,21 @@ class Game:
         self.mode = GameMode.PLAYING
 
     def _fire_weapon(self) -> None:
+        ammo_before = self.player.ammo
         target = self.weapon.fire(self.player, self.enemies, self.level)
-        if target is not None and not target.is_alive:
+        if self.player.ammo == ammo_before:
+            # Não disparou: em cooldown (silêncio) ou sem munição ("clique" seco).
+            if ammo_before == 0 and self.weapon.can_fire:
+                self.sounds.play(SoundEffect.EMPTY_CLICK)
+            return
+
+        self.sounds.play(SoundEffect.SHOT)
+        if target is None:
+            return
+        if target.is_alive:
+            self.sounds.play(SoundEffect.HIT)
+        else:
+            self.sounds.play(SoundEffect.ENEMY_DEATH)
             self.player.score += _SCORE_PER_KILL
 
     def _update(self, delta_time: float) -> None:
@@ -122,9 +148,13 @@ class Game:
         self.weapon.update(delta_time)
 
         for enemy in self.enemies:
+            was_idle = enemy.state is EntityState.IDLE
             damage = enemy.update(delta_time, self.player, self.level)
+            if was_idle and enemy.state in _ALERT_STATES:
+                self.sounds.play(SoundEffect.ENEMY_ALERT)
             if damage > 0:
                 self.player.take_damage(damage)
+                self.sounds.play(SoundEffect.PLAYER_HURT)
 
         if not self.player.is_alive:
             self.mode = GameMode.GAME_OVER

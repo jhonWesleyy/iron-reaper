@@ -42,6 +42,7 @@ uv run python scripts/bench.py --compare antes.json  # compara com um resultado 
 | `engine3d/` | `context` (janela GL), `renderer3d`, `math3d`, `primitives`, `mesh`, `texture` (procedural), `shaders` (GLSL), `gl_utils` |
 | `world3d/level_builder.py` | Converte a grade 2D em malha 3D |
 | `ui3d/` | Overlay 2D (HUD, menus) desenhado como texturas sobre o GL |
+| `audio/` | `synth` (efeitos sonoros gerados com NumPy, sem pygame) e `player` (`SoundPlayer`, toca via `pygame.mixer`; mudo sem dispositivo) |
 | `game.py`, `game3d.py`, `main*.py` | Loop, entrada e orquestração (únicos que leem teclado/mouse) |
 | `tests/` | `test_<módulo>.py`, espelhando a estrutura do código |
 | `scripts/bench.py` | Benchmark sem janela, **fora do pacote** (nada em `src/` o importa); resultados em `docs/benchmarks/` |
@@ -51,7 +52,8 @@ uv run python scripts/bench.py --compare antes.json  # compara com um resultado 
 1. **Dependências só "para baixo"**: `types/config` → `world` → utilitários de engine e `entities*`
    → renderizadores/UI → `game*`. Tabela completa em `docs/ARCHITECTURE.md`.
 2. **`world/`, `entities/` e `entities3d/` nunca importam `pygame` nem `moderngl`.** Lógica de jogo
-   é pura e testável sem display. Só `engine*/`, `ui*/` e `game*.py` tocam em pygame/GL.
+   é pura e testável sem display. Só `engine*/`, `ui*/`, `audio/player.py` e `game*.py` tocam em
+   pygame/GL. Som só via `SoundPlayer.play(SoundEffect.X)`; nunca `pygame.mixer` direto.
 3. **Regra de jogo nova** (dano, IA, munição, pontuação) vai em `entities*/` ou `world/` — nunca
    em renderizador nem em `game*.py`.
 4. `engine3d/renderer3d.py` é o **único** módulo de `engine3d/` que conhece `entities3d/`.
@@ -69,6 +71,8 @@ uv run python scripts/bench.py --compare antes.json  # compara com um resultado 
 - **HUD/overlay** usa coordenadas **lógicas** (1024x640). `drawable_size` (2x no Retina) só entra
   no aspect ratio da projeção.
 - **Tiro**: sempre `weapon.fire(player, enemies, level)` — sem `level` o tiro atravessa paredes.
+  No 3D o acerto é raio vs. caixa do inimigo (`ENEMY_HITBOX_HALF_WIDTH`, chão até o topo da cabeça).
+  Atira com clique esquerdo **ou** ESPAÇO.
 - **Mouse**: capturado só em `GameMode.PLAYING` (`_sync_mouse_capture`); ao criar um novo modo de
   jogo, trate-o ali.
 - **macOS**: GL 3.3 Core + `GL_CONTEXT_FORWARD_COMPATIBLE_FLAG` são obrigatórios; MSAA tem fallback.
@@ -91,7 +95,7 @@ uv run python scripts/bench.py --compare antes.json  # compara com um resultado 
 - Toda lógica nova de jogo (física, colisão, IA, regras) **precisa de teste** em `tests/`.
 - Bug corrigido = teste de regressão que falharia antes da correção.
 - Testes de renderização/GL só via `test_gl_smoke.py` (skip automático sem contexto).
-- Meta atual: 109 testes + 1 smoke GL; não reduza.
+- Meta atual: 127 testes + 1 smoke GL; não reduza.
 - Mudança que pode afetar desempenho (IA, raycasting, render): rode `scripts/bench.py` antes e
   depois e cite os números (com a máquina). Não afirme ganho sem medição.
 
@@ -115,7 +119,7 @@ refletem a mudança (inclusive contagem de testes, se citada); (4) `CHANGELOG.md
 
 ## Estado atual e próximos passos
 
-Versão **0.3.0**. Pendências conhecidas (detalhes e prioridades no "Roadmap" da arquitetura):
+Versão **0.4.0**. Pendências conhecidas (detalhes e prioridades no "Roadmap" da arquitetura):
 
 - Mac (M5, macOS 27.2): testes, smoke GL e benchmark passam; falta confirmar visualmente Retina,
   MSAA e captura do mouse. Confirmar o primeiro run do CI.

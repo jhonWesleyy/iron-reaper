@@ -60,7 +60,11 @@ ENEMY_WAYPOINT_TOLERANCE: Final[float] = 0.05
 WEAPON_DAMAGE: Final[int] = 20
 WEAPON_FIRE_COOLDOWN: Final[float] = 0.35
 WEAPON_RANGE: Final[float] = 14.0
-WEAPON_AIM_CONE_DEGREES: Final[float] = 4.0
+# Meia-largura (em tiles) da caixa de acerto do inimigo no plano XZ. A altura da
+# caixa vai do chão ao topo da cabeça. Cobre torso e braços do modelo procedural.
+ENEMY_HITBOX_HALF_WIDTH: Final[float] = 0.35
+# Tempo em que a mira fica vermelha depois de um tiro que acertou.
+HIT_MARKER_DURATION: Final[float] = 0.15
 MUZZLE_FLASH_DURATION: Final[float] = 0.06
 
 # --- Iluminação e atmosfera -------------------------------------------------

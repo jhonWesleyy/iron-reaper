@@ -23,6 +23,8 @@ _MINIMAP_MARGIN: int = 12
 _HUD_DIVIDER_COLOR: tuple[int, int, int] = (115, 120, 132)
 _MINIMAP_WALL_COLOR: tuple[int, int, int] = (56, 58, 66)
 _CROSSHAIR_SIZE: int = 10
+_CROSSHAIR_COLOR: tuple[float, float, float, float] = (1.0, 1.0, 1.0, 0.85)
+_CROSSHAIR_HIT_COLOR: tuple[float, float, float, float] = (0.95, 0.15, 0.12, 1.0)
 
 
 def draw_hud(
@@ -31,8 +33,13 @@ def draw_hud(
     player: Player3D,
     level: Level,
     enemies: list[Enemy3D],
+    hit_marker: bool = False,
 ) -> None:
-    """Desenha a barra de status inferior, o minimapa e a mira."""
+    """Desenha a barra de status inferior, o minimapa e a mira.
+
+    Com `hit_marker`, a mira fica vermelha: é o retorno visual de que o último
+    tiro acertou (o som sozinho não basta, ex.: jogando sem áudio).
+    """
     bar_surface = _build_status_bar_surface(font, player, enemies)
     texture = overlay.surface_to_texture(bar_surface)
     try:
@@ -48,7 +55,7 @@ def draw_hud(
     finally:
         minimap_texture.release()
 
-    _draw_crosshair(overlay)
+    _draw_crosshair(overlay, hit_marker)
 
 
 def draw_menu_overlay(overlay: OverlayRenderer, font: pygame.font.Font, lines: list[str]) -> None:
@@ -137,9 +144,9 @@ def _blit_text(
     surface.blit(font.render(text, True, color), position)
 
 
-def _draw_crosshair(overlay: OverlayRenderer) -> None:
+def _draw_crosshair(overlay: OverlayRenderer, hit_marker: bool) -> None:
     """Desenha uma mira simples (cruz) no centro da tela, sem usar textura."""
     cx, cy = SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2
-    color = (1.0, 1.0, 1.0, 0.85)
+    color = _CROSSHAIR_HIT_COLOR if hit_marker else _CROSSHAIR_COLOR
     overlay.draw_solid_rect((cx - _CROSSHAIR_SIZE, cy - 1, _CROSSHAIR_SIZE * 2, 2), color)
     overlay.draw_solid_rect((cx - 1, cy - _CROSSHAIR_SIZE, 2, _CROSSHAIR_SIZE * 2), color)

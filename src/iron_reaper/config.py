@@ -74,3 +74,10 @@ class Palette:
 
 
 PALETTE: Final[Palette] = Palette()
+
+# --- Áudio (compartilhado pelos dois motores) ------------------------------
+
+AUDIO_SAMPLE_RATE: Final[int] = 44_100  # taxa pedida ao mixer (Hz)
+AUDIO_BUFFER_SIZE: Final[int] = 512  # amostras; buffer pequeno = menos atraso no tiro
+AUDIO_MASTER_VOLUME: Final[float] = 0.6  # 0.0 (mudo) a 1.0
+AUDIO_PEAK_AMPLITUDE: Final[float] = 0.8  # pico de cada efeito (fração do máximo int16)

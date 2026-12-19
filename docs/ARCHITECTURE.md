@@ -263,6 +263,13 @@ A suíte (`tests/`, executada com `pytest`) é dividida por módulo:
 - Motor 3D: `test_camera3d.py`, `test_player3d.py`, `test_enemy3d.py`,
   `test_weapon3d.py`, `test_primitives_and_level_builder.py` e `test_math3d.py`
   (matrizes 4x4: identidade, translação, rotações, look-at e perspectiva).
+  `test_weapon3d.py` cobre a caixa de acerto: mira nivelada na altura da
+  cabeça acerta, pernas de perto acertam, acima da cabeça ou ao lado erra, o
+  mais próximo de dois alinhados leva o tiro, e o marcador de acerto expira.
+- `test_audio.py`: todo efeito é `int16` mono, audível, sem saturar e sem
+  estalo no início; a síntese é determinística e acompanha a taxa de
+  amostragem; o `SoundPlayer` fica mudo (sem erro) quando o mixer não abre e
+  carrega todos os efeitos com o driver de áudio `dummy`.
 - `test_gl_smoke.py`: cria um contexto OpenGL *standalone*, desenha o nível num
   framebuffer fora da tela e confere que há pixels iluminados. É ignorado
   automaticamente quando a máquina não consegue criar um contexto GL 3.3.
@@ -425,6 +432,46 @@ para cima/baixo ao caminhar enquanto olha para o teto.
 O movimento continua usando a mesma estratégia de colisão por eixo separado
 do motor 2.5D (`Level.can_move_to`), sem qualquer duplicação de lógica.
 
+### Tiro e caixa de acerto (entities3d/weapon3d.py)
+
+O tiro 3D é um raio que sai do olho do jogador na direção `camera.forward`
+(com `pitch`). Cada inimigo vivo tem uma caixa de acerto alinhada aos eixos:
+`ENEMY_HITBOX_HALF_WIDTH` (0,35 tile) para cada lado no plano XZ e, na
+vertical, do chão (`y = 0`) ao topo da cabeça (`ENEMY_TOTAL_HEIGHT`). O teste
+raio-caixa usa o método das fatias (`_ray_box_entry_distance`); vence o
+inimigo atingido mais perto, até `WEAPON_RANGE`. Paredes entre o olho e o
+ponto atingido (no plano do mapa) bloqueiam o tiro.
+
+Até a 0.3.0 o acerto exigia que a mira ficasse a 4° do **ponto central** do
+inimigo (na cintura). Como o olho fica a 1,7 e o centro a 0,89, mirar reto
+errava qualquer inimigo a menos de ~12 tiles: na prática, não dava para
+eliminá-los. A caixa é uma aproximação (não gira com o inimigo e cobre o
+espaço entre os braços), mas acompanha o que o jogador vê.
+
+Um tiro que acerta liga `Weapon3D.is_showing_hit_marker` por
+`HIT_MARKER_DURATION` (0,15 s); o HUD pinta a mira de vermelho nesse tempo.
+
+### Áudio procedural (audio/)
+
+Todos os sons são sintetizados em código, sem arquivos em `assets/sounds/`:
+
+- `audio/synth.py` (só NumPy, sem `pygame`): `SoundEffect` (tiro, acerto,
+  morte do inimigo, alerta do inimigo, dano no jogador, clique sem munição) e
+  `synthesize(efeito, taxa)`, que monta cada som com senoides, dente de
+  serra, ruído com semente fixa e envelopes de decaimento, normaliza o pico
+  para `AUDIO_PEAK_AMPLITUDE` e aplica uma rampa de 2 ms contra estalos.
+- `audio/player.py`: `SoundPlayer` abre o `pygame.mixer` (44,1 kHz, 16 bits,
+  estéreo, buffer de 512 amostras), sintetiza cada efeito **uma vez** na taxa
+  real do mixer e depois só toca. Sem dispositivo de áudio, ou com um formato
+  diferente de 16 bits, fica mudo: `play` não faz nada e o jogo segue.
+- `Game`/`Game3D` escolhem o som a partir do resultado das ações (tiro
+  disparado, alvo vivo ou morto, dano recebido, inimigo que estava `IDLE` e
+  passou a perseguir/atacar). A regra de jogo continua nas entidades; o loop
+  só traduz o resultado em som.
+
+As constantes de áudio (`AUDIO_*`) ficam em `config.py`, compartilhadas
+pelos dois motores.
+
 ### Suporte a macOS e HiDPI
 
 - `GL_CONTEXT_FORWARD_COMPATIBLE_FLAG` é necessário no macOS para obter um
@@ -548,9 +595,9 @@ pode importar de camadas **iguais ou inferiores**.
 |--------|---------|---------------|--------|
 | 0 | `types.py`, `config.py`, `config3d.py` | nada interno | Só tipos e constantes (`Final`). Sem lógica. |
 | 1 | `world/` (`level.py`, `map_data.py`, `navigation.py`) | camada 0 | Fonte única da verdade sobre paredes, colisão e linha de visão. Sem `pygame`/`moderngl`. |
-| 2a | `engine3d/` utilitários: `math3d`, `primitives`, `gl_utils`, `mesh`, `shaders`, `texture`; `engine/raycaster.py` | camadas 0–1 | **Não** importam `entities*`, `ui*` nem `game*`. |
+| 2a | `engine3d/` utilitários: `math3d`, `primitives`, `gl_utils`, `mesh`, `shaders`, `texture`; `engine/raycaster.py`; `audio/synth.py` | camadas 0–1 | **Não** importam `entities*`, `ui*` nem `game*`. `audio/synth.py` também não importa `pygame`. |
 | 2b | `entities/`, `entities3d/` | camadas 0–1 e utilitários 2a (`math3d`, `primitives`) | Lógica pura e testável sem display: **proibido** importar `pygame`/`moderngl`. |
-| 3 | `engine/renderer.py`, `engine3d/renderer3d.py`, `world3d/level_builder.py`, `ui/`, `ui3d/` | camadas 0–2 | `renderer3d.py` é o único módulo de `engine3d/` que conhece `entities3d/`. |
+| 3 | `engine/renderer.py`, `engine3d/renderer3d.py`, `world3d/level_builder.py`, `ui/`, `ui3d/`, `audio/player.py` | camadas 0–2 | `renderer3d.py` é o único módulo de `engine3d/` que conhece `entities3d/`. `audio/player.py` só conhece `audio/synth.py` e `config`. |
 | 4 | `game.py`, `game3d.py`, `main*.py` | tudo | Único lugar que lê teclado/mouse e orquestra o loop. |
 | — | `tests/`, `scripts/` (fora do pacote) | API das camadas 0–3 | Consumidores: **nada** em `src/` importa deles. |
 
@@ -604,6 +651,15 @@ Consequências práticas:
 **Entrada**
 - O mouse só é capturado em `GameMode.PLAYING` (`_sync_mouse_capture`). Novos
   modos de jogo precisam ser considerados nessa função.
+- Atirar: botão esquerdo do mouse **ou** `ESPAÇO`, ambos só em `PLAYING`.
+
+**Áudio**
+- Nunca chame `pygame.mixer` fora de `audio/player.py`; toque sons com
+  `SoundPlayer.play(SoundEffect.X)`. Ele já é mudo quando não há áudio, então
+  o chamador não precisa checar nada.
+- Novo efeito: acrescente ao `SoundEffect`, escreva o sintetizador em
+  `audio/synth.py` e registre-o em `_SYNTHESIZERS` (o teste parametrizado
+  passa a cobri-lo sozinho).
 
 **Estilo**
 - Identificadores em inglês; docstrings, comentários e commits em português.
@@ -620,7 +676,8 @@ Consequências práticas:
 | 3 | OpenGL **3.3 Core** + flag forward-compatible | O macOS só oferece contextos core até 4.1 e exige essa flag; 3.3 cobre Linux/macOS/Windows | Se um recurso exigir GL 4.x (compute, etc.) |
 | 4 | Assets **procedurais** (Pillow/NumPy) e `assets/` vazio | Repositório sem binários e sem problemas de licença | Ao adotar texturas/sons reais (documentar a licença de cada um) |
 | 5 | `math3d` próprio em NumPy (sem `pyrr`) | `pyrr` está sem manutenção e emite avisos com NumPy 2.5+ | Se o conjunto de operações crescer muito (ex.: quaternions) |
-| 6 | Hitscan com cone de mira + linha de visão por amostragem (passo 0,1 tile) | Simples e suficiente para paredes de 1 tile | Paredes finas, mapas grandes ou projéteis reais: trocar por DDA/ray cast exato |
+| 6 | Hitscan: no 2.5D, cone de mira no plano; no 3D, raio contra a caixa de acerto do inimigo (desde a 0.4.0). Linha de visão por amostragem (passo 0,1 tile) | Simples e acompanha o que o jogador vê; suficiente para paredes de 1 tile | Paredes finas, mapas grandes ou projéteis reais: trocar por DDA/ray cast exato; inimigos de formatos variados: caixas por parte do corpo |
+| 9 | Áudio **sintetizado** (`audio/synth.py`) tocado pelo `pygame.mixer`, mudo quando não há dispositivo | Sem arquivos de som nem licenças; o jogo nunca falha por falta de áudio | Ao precisar de trilha/sons gravados (documentar licenças) ou de áudio posicional 3D |
 | 7 | Tipagem `strict` + helpers em `gl_utils` | O `moderngl` expõe uniforms como uniões de tipos; isolar o `type: ignore` mantém o resto limpo | Se o `moderngl` publicar stubs melhores |
 | 8 | Conteúdo 100% original (sem marcas/IP de terceiros) | Licença MIT limpa e identidade própria (heavy metal / horror gótico) | Nunca: vale para toda arte, texto e nomes |
 
@@ -647,7 +704,8 @@ com testes e atualização desta documentação.
   com uma base comum, sem acoplar os renderizadores.
 
 **P2 — Conteúdo e polimento**
-- Áudio (`assets/sounds/`), efeitos de tiro, passos, trilha.
+- ~~Efeitos sonoros~~ (0.4.0, procedurais em `audio/`). Falta: passos,
+  trilha, volume/mudo configurável e som posicional (esquerda/direita, distância).
 - Texturas/sprites reais com pipeline de assets e licenças documentadas.
 - Mais armas e tipos de inimigo; efeitos de partículas.
 - Configurações do usuário (sensibilidade, resolução, tela cheia) via arquivo/CLI.

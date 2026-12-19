@@ -3,6 +3,32 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 Versionamento: [SemVer](https://semver.org/lang/pt-BR/)
 
+## [0.4.0] - 2026-12-19
+
+### Corrigido
+
+- **Tiro 3D não eliminava inimigos na prática**: só acertava com a mira a 4°
+  do ponto central do inimigo (na cintura). Mirando reto, o tiro errava
+  qualquer inimigo a menos de ~12 tiles, e cabeça e pernas de perto também
+  erravam. Agora o tiro é um raio contra uma caixa de acerto do chão ao topo da
+  cabeça (`ENEMY_HITBOX_HALF_WIDTH` = 0,35 tile); paredes até o ponto atingido
+  continuam bloqueando. Removido `WEAPON_AIM_CONE_DEGREES`.
+- O clique esquerdo do mouse não disparava (só `ESPAÇO`). Agora os dois
+  disparam, nos dois motores; menus e README atualizados.
+
+### Adicionado
+
+- Áudio procedural nos dois motores, sem arquivos de som: tiro, acerto, morte
+  do inimigo, alerta (inimigo parado que avista o jogador), dano no jogador e
+  clique sem munição. `audio/synth.py` gera os sons com NumPy; `audio/player.py`
+  (`SoundPlayer`) toca via `pygame.mixer` e fica mudo, sem erro, quando não há
+  dispositivo de áudio. Constantes `AUDIO_*` em `config.py`.
+- Marcador de acerto no 3D: a mira fica vermelha por `HIT_MARKER_DURATION`
+  (0,15 s) depois de um tiro que acertou.
+- Testes: caixa de acerto (cabeça com mira nivelada, pernas de perto, acima da
+  cabeça e ao lado erram, alvo mais próximo, marcador) e áudio (formato, pico,
+  determinismo, taxa de amostragem, sem estalo, fallback mudo, driver dummy).
+
 ## [0.3.0] - 2026-11-09
 
 ### Adicionado

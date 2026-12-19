@@ -13,11 +13,11 @@ from iron_reaper.entities3d.weapon3d import Weapon3D
 
 
 def _aim_at_enemy_center(player: Player3D, enemy: Enemy3D) -> None:
-    """Ajusta o pitch da câmera para apontar exatamente para o centro do
-    inimigo — a mira 3D considera a inclinação vertical (diferente do motor
-    2.5D, que mirava apenas no plano horizontal), então testes de acerto
-    direto precisam alinhar o pitch ou ficar perto o suficiente de uma mira
-    puramente horizontal para que a diferença de altura caiba no cone de mira.
+    """Ajusta o pitch da câmera para apontar para o centro do inimigo.
+
+    Com a caixa de acerto (0.4.0) a mira nivelada também acerta; os testes que
+    usam este helper mantêm a mira no centro para isolar o que testam (parede,
+    alcance) de detalhes da altura.
     """
     eye = player.camera.eye_world_position
     target_center = np.array(
@@ -141,3 +141,68 @@ def test_fire_hits_through_open_space_with_level() -> None:
     _aim_at_enemy_center(player, enemy)
 
     assert Weapon3D().fire(player, enemies=[enemy], level=level) is enemy
+
+
+def _player_looking_east(position: tuple[float, float]) -> Player3D:
+    """Jogador olhando para +X (yaw = π/2) com a câmera nivelada (pitch 0)."""
+    player = Player3D(start_position=position, start_yaw=math.pi / 2)
+    player.ammo = 5
+    return player
+
+
+def test_fire_hits_enemy_when_aiming_level_at_head_height() -> None:
+    # Regressão: com mira nivelada (o natural), o tiro errava qualquer inimigo a
+    # menos de ~12 tiles, porque só valia um cone de 4° em torno da cintura.
+    player = _player_looking_east((2.5, 10.0))
+    enemy = Enemy3D(position=(5.5, 10.0))  # 3 tiles à frente
+
+    assert Weapon3D().fire(player, enemies=[enemy]) is enemy
+
+
+def test_fire_hits_enemy_legs_at_close_range() -> None:
+    # Regressão: mirar nas pernas de perto (fora do cone em torno do centro) errava.
+    player = _player_looking_east((2.5, 10.0))
+    enemy = Enemy3D(position=(4.5, 10.0))
+    eye_height = float(player.camera.eye_world_position[1])
+    player.camera.pitch = math.atan2(0.3 - eye_height, 2.0)  # mira a 0,3 do chão
+
+    assert Weapon3D().fire(player, enemies=[enemy]) is enemy
+
+
+def test_fire_misses_when_aiming_above_enemy_head() -> None:
+    player = _player_looking_east((2.5, 10.0))
+    enemy = Enemy3D(position=(5.5, 10.0))
+    eye_height = float(player.camera.eye_world_position[1])
+    player.camera.pitch = math.atan2(ENEMY_TOTAL_HEIGHT + 0.4 - eye_height, 3.0)
+
+    assert Weapon3D().fire(player, enemies=[enemy]) is None
+
+
+def test_fire_misses_when_aiming_beside_enemy() -> None:
+    player = _player_looking_east((2.5, 10.0))
+    enemy = Enemy3D(position=(5.5, 11.2))  # 1,2 tile para o lado, mira reta
+
+    assert Weapon3D().fire(player, enemies=[enemy]) is None
+
+
+def test_fire_hits_nearest_of_two_aligned_enemies() -> None:
+    player = _player_looking_east((2.5, 10.0))
+    far = Enemy3D(position=(8.5, 10.0))
+    near = Enemy3D(position=(5.5, 10.0))
+
+    assert Weapon3D().fire(player, enemies=[far, near]) is near
+
+
+def test_hit_marker_shows_only_after_a_hit_and_expires() -> None:
+    player = _player_looking_east((2.5, 10.0))
+    weapon = Weapon3D()
+
+    weapon.fire(player, enemies=[])  # tiro no vazio
+    assert weapon.is_showing_hit_marker is False
+
+    weapon.update(1.0)
+    weapon.fire(player, enemies=[Enemy3D(position=(5.5, 10.0))])
+    assert weapon.is_showing_hit_marker is True
+
+    weapon.update(1.0)
+    assert weapon.is_showing_hit_marker is False

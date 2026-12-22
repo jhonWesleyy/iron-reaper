@@ -89,6 +89,11 @@ uv run iron-reaper-3d
 uv run iron-reaper
 ```
 
+> **Linux com Python 3.14:** o `glcontext` (dependência do `moderngl`) ainda não tem
+> pacote pronto para essa versão e é compilado no `uv sync`. Se aparecer o erro
+> `X11/Xlib.h: No such file or directory`, instale um compilador C++ e os cabeçalhos do
+> X11 (no Debian/Ubuntu: `sudo apt install build-essential libx11-dev`) ou use o Python 3.12.
+
 ---
 
 ## Controles

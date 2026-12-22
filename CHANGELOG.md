@@ -10,6 +10,12 @@ Versionamento: [SemVer](https://semver.org/lang/pt-BR/)
 - URLs do GitHub apontam para `jhonWesleyy/iron-reaper` (antes, o placeholder
   `SEU_USUARIO`).
 
+### Corrigido
+
+- CI no Linux com Python 3.14: o `glcontext` não tem wheel para essa versão e a
+  compilação falhava sem os cabeçalhos do X11. O workflow agora instala
+  `libx11-dev`; README explica o mesmo requisito para quem instala no Linux.
+
 ## [0.4.0] - 2026-12-19
 
 ### Corrigido

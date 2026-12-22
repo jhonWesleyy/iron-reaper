@@ -3,6 +3,13 @@
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 Versionamento: [SemVer](https://semver.org/lang/pt-BR/)
 
+## [Não lançado]
+
+### Alterado
+
+- URLs do GitHub apontam para `jhonWesleyy/iron-reaper` (antes, o placeholder
+  `SEU_USUARIO`).
+
 ## [0.4.0] - 2026-12-19
 
 ### Corrigido

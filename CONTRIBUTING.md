@@ -14,7 +14,7 @@ trabalho esperado para que sua contribuição seja revisada e aceita rapidamente
 ## Configurando o ambiente
 
 ```bash
-git clone https://github.com/SEU_USUARIO/iron-reaper.git
+git clone https://github.com/jhonWesleyy/iron-reaper.git
 cd iron-reaper
 uv sync
 ```

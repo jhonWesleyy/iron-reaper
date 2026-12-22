@@ -76,7 +76,7 @@ Se algo falhar no seu Mac, abra uma *issue* com a saída de `uv run iron-reaper-
 
 ```bash
 # 1. Clone o repositório
-git clone https://github.com/SEU_USUARIO/iron-reaper.git
+git clone https://github.com/jhonWesleyy/iron-reaper.git
 cd iron-reaper
 
 # 2. Instale as dependências (uv cria o venv automaticamente)

@@ -127,4 +127,3 @@ Versão **0.4.0**. Pendências conhecidas (detalhes e prioridades no "Roadmap" d
   Ainda persegue em linha reta enquanto vê o jogador e não reage a tiro vindo de fora da visão.
 - Só existe o Nível 1; falta carregador de níveis/progressão.
 - `Game` e `Game3D` duplicam loop/estados; candidatos a uma base comum.
-- Placeholder `SEU_USUARIO` nas URLs do GitHub (`pyproject.toml`, `README.md`, `CONTRIBUTING.md`).
